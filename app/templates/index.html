@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Falconry Health Log</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <!-- Auth screen -->
+  <div id="auth-screen" class="auth-screen" hidden>
+    <div class="auth-card">
+      <div class="auth-brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true" width="30" height="30">
+          <path d="M4 22c6-1 10-5 12-11l3-7 2 6 5 2-6 2-2 4c-4 4-8 6-14 4z" fill="currentColor"/>
+        </svg>
+        <div>
+          <h1>Falconry Health Log</h1>
+          <p class="subtitle">Weight, feeding and health records for your birds</p>
+        </div>
+      </div>
+
+      <div id="invite-banner" class="invite-banner" hidden></div>
+
+      <div id="auth-tabs" class="auth-tabs">
+        <button type="button" id="tab-login" class="auth-tab active">Sign in</button>
+        <button type="button" id="tab-register" class="auth-tab">Create account</button>
+      </div>
+
+      <form id="login-form" class="auth-form" autocomplete="on">
+        <label>
+          Email
+          <input type="email" id="login-email" name="email" required autocomplete="email">
+        </label>
+        <label>
+          Password
+          <input type="password" id="login-password" name="password" required autocomplete="current-password">
+        </label>
+        <button type="submit" class="btn primary wide">Sign in</button>
+      </form>
+
+      <form id="register-form" class="auth-form" autocomplete="on" hidden>
+        <label>
+          Name
+          <input type="text" id="register-name" name="name" maxlength="80" required autocomplete="name">
+        </label>
+        <label>
+          Email
+          <input type="email" id="register-email" name="email" required autocomplete="email">
+        </label>
+        <label>
+          Password
+          <input type="password" id="register-password" name="password" required minlength="8" autocomplete="new-password">
+          <span class="field-hint">At least 8 characters.</span>
+        </label>
+        <button type="submit" class="btn primary wide">Create account</button>
+      </form>
+
+      <p id="auth-error" class="form-error" role="alert"></p>
+    </div>
+  </div>
+
+  <!-- App -->
+  <div id="app-shell" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true" width="28" height="28">
+          <path d="M4 22c6-1 10-5 12-11l3-7 2 6 5 2-6 2-2 4c-4 4-8 6-14 4z" fill="currentColor"/>
+        </svg>
+        <div>
+          <h1>Falconry Health Log</h1>
+          <p class="subtitle">Weight, feeding and health records for your birds</p>
+        </div>
+      </div>
+      <div class="user-chip">
+        <div class="user-info">
+          <span id="user-name"></span>
+          <span id="user-role" class="badge"></span>
+        </div>
+        <button type="button" id="sign-out" class="btn ghost small on-dark">Sign out</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>My birds</h2>
+          <ul id="my-bird-list" class="bird-list"></ul>
+          <details id="add-bird-details" class="add-bird" open>
+            <summary>Add a bird</summary>
+            <form id="bird-form" class="stack" autocomplete="off">
+              <label>
+                Name
+                <input type="text" id="bird-name" name="name" maxlength="80" required placeholder="e.g. Storm">
+              </label>
+              <div class="row-2">
+                <label>
+                  Species
+                  <input type="text" id="bird-species" name="species" maxlength="80" placeholder="e.g. Peregrine">
+                </label>
+                <label>
+                  Band / ID
+                  <input type="text" id="bird-band" name="band" maxlength="80" placeholder="Optional">
+                </label>
+              </div>
+              <p class="form-error" id="bird-error" role="alert"></p>
+              <button type="submit" class="btn primary">Add bird</button>
+            </form>
+          </details>
+        </section>
+
+        <section class="panel">
+          <h2>Shared with me</h2>
+          <div id="shared-list" class="shared-list"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Share my data</h2>
+          <p id="sponsor-note" class="muted small-note" hidden></p>
+          <p class="muted small-note">Create a link to let another person view your birds. They must sign in or create an account to open it. You can remove their access at any time.</p>
+          <button type="button" id="create-share" class="btn primary small">Create share link</button>
+          <div id="share-links" class="link-list"></div>
+          <h3 class="subhead">People with access</h3>
+          <div id="share-viewers" class="people-list"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Apprentices</h2>
+          <p class="muted small-note">Invite an apprentice with a link. They create their own account from it. You can always view every apprentice you invite and all of their birds.</p>
+          <button type="button" id="create-apprentice-invite" class="btn primary small">Create apprentice invite</button>
+          <div id="apprentice-links" class="link-list"></div>
+        </section>
+      </aside>
+
+      <main class="content">
+        <div id="empty-state" class="panel empty-state">
+          <h2 id="empty-title">No bird selected</h2>
+          <p id="empty-text">Pick a bird on the left, or add one to get started.</p>
+        </div>
+
+        <div id="bird-view" hidden>
+          <section class="panel">
+            <div class="bird-header">
+              <div>
+                <div class="bird-title-row">
+                  <h2 id="bird-title"></h2>
+                  <span id="readonly-badge" class="badge view-badge" hidden>View only</span>
+                </div>
+                <p id="bird-meta" class="muted"></p>
+                <p id="bird-owner-note" class="muted small-note" hidden></p>
+              </div>
+              <div class="bird-actions">
+                <button type="button" id="export-csv" class="btn ghost small">Export CSV</button>
+                <button type="button" id="archive-zip" class="btn ghost small">Archive (.zip)</button>
+              </div>
+            </div>
+
+            <div class="stats">
+              <div class="stat">
+                <span class="stat-label">Latest weight (before feed)</span>
+                <span class="stat-value" id="stat-latest">–</span>
+                <span class="stat-note" id="stat-latest-note"></span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Change in window</span>
+                <span class="stat-value" id="stat-change">–</span>
+                <span class="stat-note" id="stat-change-note"></span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Last feed gain/loss</span>
+                <span class="stat-value" id="stat-gain">–</span>
+                <span class="stat-note" id="stat-gain-note"></span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Total food in window</span>
+                <span class="stat-value" id="stat-food">–</span>
+                <span class="stat-note" id="stat-food-note"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="chart-head">
+              <div>
+                <h2>Metric over time</h2>
+                <p class="muted">Pick one measurement to chart. Hover or tap a point for the full record.</p>
+              </div>
+              <div class="chart-controls">
+                <label class="select-control">
+                  Metric
+                  <select id="metric-select"></select>
+                </label>
+                <label class="days-control">
+                  Show last
+                  <input type="number" id="days-input" min="1" max="365" step="1" value="14" aria-label="Number of days to show">
+                  days
+                </label>
+              </div>
+            </div>
+            <div id="chart-wrap" class="chart-wrap">
+              <svg id="chart" role="img" aria-label="Metric chart"></svg>
+              <div id="chart-tooltip" class="chart-tooltip" hidden></div>
+            </div>
+            <p id="chart-empty" class="chart-empty" hidden><span id="chart-empty-text"></span></p>
+          </section>
+
+          <section class="panel" id="entry-panel">
+            <h2>Add a feeding record</h2>
+            <form id="entry-form" class="entry-form" autocomplete="off">
+              <label>
+                Date
+                <input type="date" id="entry-day" name="day" required>
+              </label>
+              <label>
+                Weight before feed (g)
+                <input type="number" id="entry-pre" name="preWeight" step="any" min="0.01" required placeholder="e.g. 610">
+              </label>
+              <label>
+                Food weight (g)
+                <input type="number" id="entry-food" name="foodWeight" step="any" min="0" required placeholder="e.g. 70">
+              </label>
+              <label>
+                Weight after feed (g)
+                <input type="number" id="entry-post" name="postWeight" step="any" min="0.01" required placeholder="e.g. 680">
+              </label>
+
+              <div class="bio-section">
+                <div class="bio-head">
+                  <h3>Other biometrics (optional)</h3>
+                  <button type="button" id="add-bio" class="btn ghost small">+ Add biometric</button>
+                </div>
+                <div id="bio-rows" class="bio-rows"></div>
+                <datalist id="bio-names"></datalist>
+              </div>
+
+              <label class="notes-field">
+                Notes
+                <input type="text" id="entry-notes" name="notes" maxlength="500" placeholder="Optional: food type, behaviour, weather">
+              </label>
+              <p class="form-error" id="entry-error" role="alert"></p>
+              <button type="submit" class="btn primary">Save record</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <h2>Records in the last <span id="table-days">14</span> days</h2>
+            <div class="table-wrap">
+              <table class="records">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th class="num">Before feed</th>
+                    <th class="num">Food weight</th>
+                    <th class="num">After feed</th>
+                    <th class="num">Gain / loss</th>
+                    <th>Other biometrics</th>
+                    <th>Notes</th>
+                    <th id="records-delete-head"></th>
+                  </tr>
+                </thead>
+                <tbody id="records-body"></tbody>
+              </table>
+            </div>
+            <p id="records-empty" class="muted" hidden>No records in this window.</p>
+          </section>
+
+          <section class="panel" id="import-panel" hidden>
+            <h2>Import records</h2>
+            <div class="format-guide">
+              <p><strong>File types:</strong> CSV (<code>.csv</code>) or Excel workbook (<code>.xlsx</code>, first sheet).</p>
+              <p><strong>Header row:</strong> the first row holds column names:</p>
+              <p><code>date, weight_before_feed, food_weight, weight_after_feed, notes, Wing chord (mm)</code></p>
+              <ul>
+                <li><code>date</code>: the record date, as <code>YYYY-MM-DD</code>. Excel date cells also work.</li>
+                <li><code>weight_before_feed</code>, <code>food_weight</code>, <code>weight_after_feed</code>: numbers in grams. These three columns are required.</li>
+                <li><code>notes</code>: optional text.</li>
+                <li>Any other column is stored as a biometric. Put the unit in brackets at the end of the header, for example <code>Wing chord (mm)</code>. Leave the cell empty when a record has no value for it.</li>
+                <li>Column order does not matter. Column names are not case sensitive.</li>
+              </ul>
+              <p class="muted">Imported rows go to <strong id="import-bird-name"></strong>. The app checks every row in your browser before it sends anything.</p>
+            </div>
+            <div class="import-controls">
+              <label class="file-picker">
+                Choose a file
+                <input type="file" id="import-file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+              </label>
+              <button type="button" id="download-template" class="btn ghost small">Download template CSV</button>
+            </div>
+            <p id="import-error" class="form-error" role="alert"></p>
+            <div id="import-preview" class="import-preview" hidden>
+              <p id="import-summary" class="import-summary"></p>
+              <ul id="import-errors" class="import-errors" hidden></ul>
+              <div class="table-wrap">
+                <table class="records">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th class="num">Before feed</th>
+                      <th class="num">Food weight</th>
+                      <th class="num">After feed</th>
+                      <th>Other biometrics</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody id="import-preview-body"></tbody>
+                </table>
+              </div>
+              <button type="button" id="import-run" class="btn primary">Import records</button>
+            </div>
+            <p id="import-status" class="import-status" role="status" hidden></p>
+          </section>
+
+          <section class="panel danger-zone" id="danger-panel" hidden>
+            <h2>Delete data</h2>
+            <p class="muted">These actions cannot be undone.</p>
+            <div class="danger-actions">
+              <button type="button" id="clear-records" class="btn ghost danger">Delete all records</button>
+              <button type="button" id="purge-bird" class="btn danger-solid">Delete and purge bird</button>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="purge-modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="purge-title">
+      <h2 id="purge-title">Delete and purge bird</h2>
+      <p>This permanently deletes <strong id="purge-bird-name"></strong>, all of its feeding records and all of its biometrics. This cannot be undone.</p>
+      <label>
+        Type the bird's name to confirm
+        <input type="text" id="purge-input" autocomplete="off">
+      </label>
+      <p id="purge-error" class="form-error" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" id="purge-cancel" class="btn ghost">Cancel</button>
+        <button type="button" id="purge-confirm" class="btn danger-solid" disabled>Delete and purge</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+services:
+  db:
+    image: mariadb:11.4
+    container_name: falconry-db
+    environment:
+      MARIADB_ROOT_PASSWORD: falconry-root
+      MARIADB_DATABASE: falconry
+      MARIADB_USER: falconry
+      MARIADB_PASSWORD: falconry
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - falconry-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  falconry:
+    build: .
+    container_name: falconry-app
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8000"
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: falconry
+      DB_PASSWORD: falconry
+      DB_NAME: falconry
+      SECRET_KEY: ${SECRET_KEY:-local-dev-secret-change-me}
+    restart: unless-stopped
+
+volumes:
+  falconry-db:
